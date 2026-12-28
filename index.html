@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>rssh movie｜高雄校園電影團</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Noto Serif TC & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+TC:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Three.js for WebGL Hero Canvas -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- GSAP & ScrollTrigger for smooth one-take scrolling -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cinema: "#0f1014",
+            amberGlow: "#e2a856",
+            cream: "#f4efe6",
+            harbor: "#4d6b7a",
+            darkroom: "#16181f"
+          },
+          fontFamily: {
+            serif: ['"Noto Serif TC"', "serif"],
+            sans: ['"Noto Sans TC"', "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* 基礎膠捲暗房質感 */
+    html {
+      scroll-behavior: smooth;
+      background-color: #0f1014;
+      color: #f4efe6;
+    }
+
+    body {
+      font-family: "Noto Sans TC", sans-serif;
+      background-color: #0f1014;
+      color: #f4efe6;
+      overflow-x: hidden;
+    }
+
+    /* 全域微弱膠捲顆粒覆蓋層 */
+    .film-grain {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 40;
+      opacity: 0.045;
+      background-image: radial-gradient(rgba(244, 239, 230, 0.85) 0.5px, transparent 0.5px);
+      background-size: 4px 4px;
+    }
+
+    /* 暖琥珀光暈按鈕 */
+    .btn-amber {
+      background: linear-gradient(135deg, #e2a856 0%, #c9862c 100%);
+      color: #0f1014;
+      box-shadow: 0 10px 30px -10px rgba(226, 168, 86, 0.55);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+    }
+    .btn-amber:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px -8px rgba(226, 168, 86, 0.72);
+      filter: brightness(1.06);
+    }
+    .btn-amber:active {
+      transform: translateY(0px);
+    }
+
+    /* 膠捲卡片邊框與光澤 */
+    .film-card {
+      background: linear-gradient(180deg, rgba(22, 24, 31, 0.92) 0%, rgba(15, 16, 20, 0.96) 100%);
+      border: 1px solid rgba(226, 168, 86, 0.2);
+      transition: transform 0.35s ease, border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+    .film-card:hover {
+      transform: translateY(-6px);
+      border-color: rgba(226, 168, 86, 0.58);
+      box-shadow: 0 20px 40px -16px rgba(0, 0, 0, 0.8), 0 0 24px -10px rgba(226, 168, 86, 0.3);
+    }
+
+    /* 底部膠捲齒孔裝飾 */
+    .sprocket-strip {
+      background-image: repeating-linear-gradient(
+        to right,
+        rgba(244, 239, 230, 0.14) 0px,
+        rgba(244, 239, 230, 0.14) 14px,
+        transparent 14px,
+        transparent 28px
+      );
+      height: 6px;
+    }
+
+    /* 場次時間軸光線 */
+    .scene-line {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      background: linear-gradient(
+        to bottom,
+        transparent,
+        rgba(226, 168, 86, 0.45) 12%,
+        rgba(77, 107, 122, 0.45) 55%,
+        rgba(226, 168, 86, 0.45) 88%,
+        transparent
+      );
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    /* WebGL Canvas 層 */
+    #webgl-hero {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* 提示訊息 Toast 動畫 */
+    #toast {
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+    #toast.toast-hidden {
+      opacity: 0;
+      transform: translate(-50%, 16px);
+      pointer-events: none;
+    }
+    #toast.toast-show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+      pointer-events: auto;
+    }
+
+    /* 波浪 Logo 微浮動 */
+    @keyframes gentleWave {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    .logo-float {
+      animation: gentleWave 5s ease-in-out infinite;
+    }
+
+    /* 捲動提示呼吸動畫 */
+    @keyframes scrollPulse {
+      0%, 100% { opacity: 0.45; transform: translateY(0); }
+      50% { opacity: 1; transform: translateY(7px); }
+    }
+    .scroll-hint {
+      animation: scrollPulse 2.2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-cinema text-cream antialiased selection:bg-amberGlow/30 selection:text-cream">
+  <!-- 全域膠捲顆粒 -->
+  <div class="film-grain" aria-hidden="true"></div>
+
+  <!-- 頂部極簡導覽列 -->
+  <header class="fixed top-0 left-0 right-0 z-30 backdrop-blur-md bg-cinema/70 border-b border-cream/10">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <a href="#hero" class="flex items-center gap-2.5 group">
+        <!-- 縮小版內嵌波浪 SVG 標誌 -->
+        <svg class="w-8 h-6 text-amberGlow" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <path d="M4 22C14 8 26 8 36 22C46 36 58 36 76 16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          <path d="M10 30C22 18 34 18 44 28C54 38 64 32 76 24" stroke="#4d6b7a" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span class="font-serif tracking-widest text-sm sm:text-base font-semibold text-cream group-hover:text-amberGlow transition-colors">
+          rssh movie
+        </span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-7 text-xs tracking-widest text-cream/75">
+        <a href="#scene-01" class="hover:text-amberGlow transition-colors">01 品牌故事</a>
+        <a href="#scene-02" class="hover:text-amberGlow transition-colors">02 開團種類</a>
+        <a href="#scene-03" class="hover:text-amberGlow transition-colors">03 地址與時間</a>
+        <a href="#scene-04" class="px-4 py-1.5 rounded-full border border-amberGlow/50 text-amberGlow hover:bg-amberGlow hover:text-cinema transition-all">
+          04 訂位參加
+        </a>
+      </nav>
+
+      <a href="#scene-04" class="md:hidden px-3.5 py-1.5 rounded-full border border-amberGlow/60 text-amberGlow text-xs tracking-wider">
+        訂位參加
+      </a>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       第一屏：WebGL 動態膠捲光影 + 刻刀扭曲效果
+       ========================================== -->
+  <section id="hero" class="relative w-full h-screen min-h-[640px] flex items-center justify-center overflow-hidden bg-cinema">
+    <!-- Three.js WebGL 畫布 -->
+    <canvas id="webgl-hero" aria-label="動態電影膠捲光影背景"></canvas>
+
+    <!-- 柔和暗角漸層，確保文字可讀性 -->
+    <div class="absolute inset-0 bg-gradient-to-b from-cinema/45 via-transparent to-cinema pointer-events-none"></div>
+
+    <!-- 中央品牌主視覺內容 -->
+    <div class="relative z-10 max-w-4xl mx-auto px-6 text-center flex flex-col items-center">
+      <!-- 內嵌 rssh movie 波浪 SVG 標誌 -->
+      <div class="logo-float mb-6">
+        <svg class="w-40 sm:w-52 h-auto drop-shadow-[0_0_18px_rgba(226,168,86,0.35)]" viewBox="0 0 240 90" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="rssh movie 波浪標誌">
+          <!-- 放映光束弧線 -->
+          <path d="M18 48C48 14 88 14 118 48C148 82 188 82 222 36" stroke="#e2a856" stroke-width="4.5" stroke-linecap="round"/>
+          <!-- 高雄海風青灰波浪 -->
+          <path d="M26 62C60 32 96 32 126 58C156 84 190 74 218 48" stroke="#4d6b7a" stroke-width="3" stroke-linecap="round"/>
+          <!-- 膠捲齒孔節點 -->
+          <circle cx="48" cy="30" r="3" fill="#f4efe6"/>
+          <circle cx="118" cy="48" r="3.5" fill="#e2a856"/>
+          <circle cx="188" cy="60" r="3" fill="#f4efe6"/>
+          <!-- SVG 內文字樣 -->
+          <text x="120" y="24" text-anchor="middle" fill="#f4efe6" font-family="Noto Serif TC, serif" font-size="11" letter-spacing="4" opacity="0.85">
+            KAOHSIUNG CAMPUS CINEMA
+          </text>
+        </svg>
+      </div>
+
+      <p class="text-xs sm:text-sm tracking-[0.35em] text-amberGlow/90 uppercase mb-3">
+        Film · Roleplay · Mystery Walk
+      </p>
+
+      <h1 class="font-serif text-4xl sm:text-6xl md:text-7xl font-bold tracking-wider text-cream drop-shadow-lg">
+        rssh movie
+      </h1>
+
+      <p class="mt-5 text-base sm:text-lg md:text-xl text-cream/85 font-light tracking-wide max-w-2xl leading-relaxed">
+        高雄校園電影團｜從校園走到電影院，走進故事的結局
+      </p>
+
+      <p class="mt-3 text-xs text-cream/55 tracking-widest">
+        移動游標，如刻刀般在銀幕光影上劃出痕跡
+      </p>
+
+      <div class="mt-9 flex flex-wrap items-center justify-center gap-4">
+        <a href="#scene-01" class="btn-amber px-7 py-3 rounded-full text-sm font-semibold tracking-widest">
+          開始一鏡到底
+        </a>
+        <a href="#scene-04" class="px-7 py-3 rounded-full border border-cream/30 text-cream/90 text-sm tracking-widest hover:border-amberGlow hover:text-amberGlow transition-colors">
+          訂位參加
+        </a>
+      </div>
+    </div>
+
+    <!-- 向下探索提示 -->
+    <a href="#scene-01" class="absolute bottom-8 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-cream/65 hover:text-amberGlow transition-colors scroll-hint">
+      <span class="text-[11px] tracking-[0.3em] uppercase">Scroll to explore</span>
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+      </svg>
+    </a>
+  </section>
+
+  <!-- ==========================================
+       一鏡到底主體：四個連貫場次 (SCENE 01 - 04)
+       ========================================== -->
+  <main class="relative bg-cinema">
+    <!-- 中央隱約的膠捲軌跡線（桌機顯示） -->
+    <div class="hidden lg:block scene-line" aria-hidden="true"></div>
+
+    <!-- SCENE 01｜品牌故事（校園出發） -->
+    <section id="scene-01" class="relative py-24 sm:py-32 px-4 sm:px-6 overflow-hidden">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
+        <!-- 左側文字敘事 -->
+        <div class="lg:col-span-6 space-y-6 scene-reveal">
+          <div class="inline-flex items-center gap-3">
+            <span class="px-3 py-1 rounded-full bg-harbor/25 border border-harbor/50 text-cream text-xs tracking-widest">
+              SCENE 01
+            </span>
+            <span class="text-xs tracking-[0.25em] text-amberGlow">校園出發</span>
+          </div>
+
+          <h2 class="font-serif text-3xl sm:text-4xl font-bold leading-snug text-cream">
+            不只是坐在黑暗裡看電影，<br />
+            而是親自走進故事裡。
+          </h2>
+
+          <p class="text-cream/80 leading-loose text-sm sm:text-base">
+            <strong class="text-amberGlow font-medium">rssh movie</strong> 是一個由高雄學生自發組成的校園電影團。我們喜歡傍晚海風吹過走廊的光影，更著迷於散場後依然讓人回味的懸念。
+          </p>
+
+          <p class="text-cream/75 leading-loose text-sm sm:text-base">
+            每一次出團，都是一場從校園出發、穿越街角、最後踏入電影院的「一鏡到底」旅程。你將拿到屬於自己的角色線索，與同行夥伴邊走邊解謎，直到放映燈熄滅的那一刻，親手揭曉屬於你們的故事結局。
+          </p>
+
+          <div class="pt-4 grid grid-cols-3 gap-4 border-t border-cream/10">
+            <div>
+              <p class="font-serif text-2xl text-amberGlow">學生</p>
+              <p class="text-xs text-cream/60 mt-1">自發籌辦與演繹</p>
+            </div>
+            <div>
+              <p class="font-serif text-2xl text-amberGlow">實境</p>
+              <p class="text-xs text-cream/60 mt-1">角色代入與解謎</p>
+            </div>
+            <div>
+              <p class="font-serif text-2xl text-amberGlow">高雄</p>
+              <p class="text-xs text-cream/60 mt-1">海風與電影院</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側電影膠捲插畫照片（SVG + 漸層光影，保證不破圖） -->
+        <div class="lg:col-span-6 scene-reveal">
+          <div class="rounded-2xl overflow-hidden border border-amberGlow/25 bg-darkroom shadow-2xl">
+            <div class="sprocket-strip opacity-70"></div>
+            <div class="relative aspect-[16/10] w-full overflow-hidden">
+              <img
+                src="https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=1200&q=80"
+                alt="暗房琥珀色電影院光影"
+                class="w-full h-full object-cover opacity-85 hover:scale-105 transition-transform duration-700"
+                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+              />
+              <!-- 離線備援精緻膠捲插畫 -->
+              <div class="hidden absolute inset-0 bg-gradient-to-br from-[#1b222c] via-[#13151b] to-[#2c1f14] items-center justify-center p-8">
+                <svg class="w-full max-w-xs text-amberGlow/80" viewBox="0 0 260 150" fill="none">
+                  <rect x="20" y="25" width="220" height="100" rx="8" stroke="currentColor" stroke-width="2" opacity="0.6"/>
+                  <circle cx="80" cy="75" r="24" stroke="currentColor" stroke-width="2"/>
+                  <circle cx="180" cy="75" r="24" stroke="#4d6b7a" stroke-width="2"/>
+                  <path d="M104 75H156" stroke="currentColor" stroke-width="2" stroke-dasharray="4 4"/>
+                  <text x="130" y="140" text-anchor="middle" fill="#f4efe6" font-size="11" letter-spacing="3" opacity="0.7">CAMPUS TO CINEMA</text>
+                </svg>
+              </div>
+              <div class="absolute inset-0 bg-gradient-to-t from-cinema via-transparent to-transparent"></div>
+              <div class="absolute bottom-4 left-5 right-5 flex items-center justify-between text-xs text-cream/80">
+                <span class="tracking-widest">REEL 01 · KAOHSIUNG</span>
+                <span class="text-amberGlow">24 FPS</span>
+              </div>
+            </div>
+            <div class="sprocket-strip opacity-70"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 02｜開團種類（步步探索解謎） -->
+    <section id="scene-02" class="relative py-24 sm:py-32 px-4 sm:px-6 bg-gradient-to-b from-cinema via-darkroom/70 to-cinema">
+      <div class="max-w-6xl mx-auto">
+        <div class="text-center max-w-2xl mx-auto mb-16 scene-reveal">
+          <div class="inline-flex items-center gap-3 mb-4">
+            <span class="px-3 py-1 rounded-full bg-harbor/25 border border-harbor/50 text-cream text-xs tracking-widest">
+              SCENE 02
+            </span>
+            <span class="text-xs tracking-[0.25em] text-amberGlow">步步探索解謎</span>
+          </div>
+          <h2 class="font-serif text-3xl sm:text-4xl font-bold text-cream">
+            開團種類
+          </h2>
+          <p class="mt-4 text-cream/70 text-sm sm:text-base leading-relaxed">
+            每種場次都有不同的敘事節奏與謎題設計，從校園走廊一路走進大銀幕。
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-7">
+          <!-- 卡片 1：經典解謎團 -->
+          <article class="film-card rounded-2xl overflow-hidden flex flex-col scene-reveal">
+            <div class="relative h-52 overflow-hidden bg-harbor/20">
+              <img
+                src="https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?auto=format&fit=crop&w=900&q=80"
+                alt="經典解謎團電影院氛圍"
+                class="w-full h-full object-cover opacity-85"
+                onerror="this.style.display='none';"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-darkroom via-darkroom/20 to-transparent"></div>
+              <span class="absolute top-3.5 left-3.5 px-2.5 py-1 rounded bg-cinema/80 border border-amberGlow/40 text-[11px] text-amberGlow tracking-widest">
+                TYPE A
+              </span>
+            </div>
+            <div class="p-6 flex-1 flex flex-col">
+              <h3 class="font-serif text-xl font-bold text-cream mb-2">經典解謎團</h3>
+              <p class="text-cream/70 text-sm leading-relaxed flex-1">
+                以經典懸疑或劇情片為藍本，從校園集合點領取膠捲線索卡，解開沿途謎題後一同進場揭曉真相。
+              </p>
+              <div class="mt-5 pt-4 border-t border-cream/10 flex items-center justify-between text-xs text-cream/55">
+                <span>適合：推理與電影迷</span>
+                <span class="text-amberGlow">解謎導向</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 卡片 2：角色沉浸團 -->
+          <article class="film-card rounded-2xl overflow-hidden flex flex-col scene-reveal">
+            <div class="relative h-52 overflow-hidden bg-harbor/20">
+              <img
+                src="https://images.unsplash.com/photo-1478720568477-152d9b164e26?auto=format&fit=crop&w=900&q=80"
+                alt="角色沉浸團放映光束"
+                class="w-full h-full object-cover opacity-85"
+                onerror="this.style.display='none';"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-darkroom via-darkroom/20 to-transparent"></div>
+              <span class="absolute top-3.5 left-3.5 px-2.5 py-1 rounded bg-cinema/80 border border-amberGlow/40 text-[11px] text-amberGlow tracking-widest">
+                TYPE B
+              </span>
+            </div>
+            <div class="p-6 flex-1 flex flex-col">
+              <h3 class="font-serif text-xl font-bold text-cream mb-2">角色沉浸團</h3>
+              <p class="text-cream/70 text-sm leading-relaxed flex-1">
+                每位參與者都會分配到一個專屬角色與秘密任務，由學生親自演繹電影中的轉折，互動感十足。
+              </p>
+              <div class="mt-5 pt-4 border-t border-cream/10 flex items-center justify-between text-xs text-cream/55">
+                <span>適合：喜歡演戲互動</span>
+                <span class="text-amberGlow">角色扮演</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- 卡片 3：夜間短片散步團 -->
+          <article class="film-card rounded-2xl overflow-hidden flex flex-col scene-reveal">
+            <div class="relative h-52 overflow-hidden bg-harbor/20">
+              <img
+                src="https://images.unsplash.com/photo-1440404653325-ab127d49abc1?auto=format&fit=crop&w=900&q=80"
+                alt="夜間短片散步團膠捲氛圍"
+                class="w-full h-full object-cover opacity-85"
+                onerror="this.style.display='none';"
+              />
+              <div class="absolute inset-0 bg-gradient-to-t from-darkroom via-darkroom/20 to-transparent"></div>
+              <span class="absolute top-3.5 left-3.5 px-2.5 py-1 rounded bg-cinema/80 border border-amberGlow/40 text-[11px] text-amberGlow tracking-widest">
+                TYPE C
+              </span>
+            </div>
+            <div class="p-6 flex-1 flex flex-col">
+              <h3 class="font-serif text-xl font-bold text-cream mb-2">夜間短片散步團</h3>
+              <p class="text-cream/70 text-sm leading-relaxed flex-1">
+                迎著高雄傍晚與夜間的海風散步，串連獨立短片賞析與映後輕聊，步調輕鬆、適合第一次參加的你。
+              </p>
+              <div class="mt-5 pt-4 border-t border-cream/10 flex items-center justify-between text-xs text-cream/55">
+                <span>適合：初次探索電影團</span>
+                <span class="text-amberGlow">輕鬆散步</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 03｜地址與開團時間（踏入電影院） -->
+    <section id="scene-03" class="relative py-24 sm:py-32 px-4 sm:px-6">
+      <div class="max-w-5xl mx-auto scene-reveal">
+        <div class="text-center mb-14">
+          <div class="inline-flex items-center gap-3 mb-4">
+            <span class="px-3 py-1 rounded-full bg-harbor/25 border border-harbor/50 text-cream text-xs tracking-widest">
+              SCENE 03
+            </span>
+            <span class="text-xs tracking-[0.25em] text-amberGlow">踏入電影院</span>
+          </div>
+          <h2 class="font-serif text-3xl sm:text-4xl font-bold text-cream">
+            地址與開團時間
+          </h2>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- 地點卡片 -->
+          <div class="rounded-2xl p-8 bg-darkroom/90 border border-cream/15 space-y-4">
+            <div class="flex items-center gap-3 text-amberGlow">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 21s-6-5.373-6-10a6 6 0 1112 0c0 4.627-6 10-6 10z"/>
+                <circle cx="12" cy="11" r="2.2"/>
+              </svg>
+              <span class="text-xs tracking-[0.25em] uppercase">Location</span>
+            </div>
+            <h3 class="font-serif text-2xl font-semibold text-cream">高雄</h3>
+            <p class="text-cream/80 text-sm sm:text-base leading-relaxed">
+              集合地點與配合影院依當團公告為準。
+            </p>
+            <p class="text-xs text-cream/55 leading-relaxed">
+              ※ 通常由高雄校園周邊出發，沿途經過解謎站點後步行前往當期合作電影院。
+            </p>
+          </div>
+
+          <!-- 開團時間卡片 -->
+          <div class="rounded-2xl p-8 bg-darkroom/90 border border-amberGlow/30 space-y-4">
+            <div class="flex items-center gap-3 text-amberGlow">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5l3 2"/>
+              </svg>
+              <span class="text-xs tracking-[0.25em] uppercase">Schedule</span>
+            </div>
+            <h3 class="font-serif text-2xl font-semibold text-cream">週末不定期出團</h3>
+            <p class="text-amberGlow/90 text-sm sm:text-base leading-relaxed">
+              依當團公告
+            </p>
+            <p class="text-xs text-cream/60 leading-relaxed">
+              ※ 實際開團日期、集合時間、費用與每團名額目前尚未提供，待團務確認公告後更新於本頁面。
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCENE 04｜訂位參加（揭曉結局） -->
+    <section id="scene-04" class="relative py-24 sm:py-36 px-4 sm:px-6 overflow-hidden">
+      <!-- 背景微光 -->
+      <div class="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(226,168,86,0.12)_0%,rgba(15,16,20,0)_65%)] pointer-events-none"></div>
+
+      <div class="relative z-10 max-w-3xl mx-auto text-center scene-reveal">
+        <div class="inline-flex items-center gap-3 mb-5">
+          <span class="px-3 py-1 rounded-full bg-harbor/25 border border-harbor/50 text-cream text-xs tracking-widest">
+            SCENE 04
+          </span>
+          <span class="text-xs tracking-[0.25em] text-amberGlow">揭曉結局</span>
+        </div>
+
+        <h2 class="font-serif text-3xl sm:text-5xl font-bold text-cream leading-tight">
+          準備好走進下一場電影了嗎？
+        </h2>
+
+        <p class="mt-6 text-cream/75 text-sm sm:text-base leading-loose max-w-xl mx-auto">
+          目前尚未開放正式線上訂位通道。點擊下方按鈕將為你複製一段禮貌的報名詢問文字，方便你在日後聯繫團務或留言詢問最新團期。
+        </p>
+
+        <div class="mt-10 flex flex-col items-center gap-4">
+          <button
+            id="copyBookingBtn"
+            type="button"
+            class="btn-amber px-10 py-4 rounded-full text-base font-bold tracking-widest inline-flex items-center gap-2.5 cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            訂位參加（複製詢問文字）
+          </button>
+
+          <p id="inlineCopyFeedback" class="text-xs sm:text-sm text-amberGlow/90 min-h-[1.5rem] transition-opacity duration-300 opacity-0">
+            目前尚未提供 LINE、表單或正式報名通道，已為您複製詢問報名的文字。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 頁尾與資訊透明備註 -->
+  <footer class="border-t border-cream/10 bg-darkroom/95 py-14 px-4 sm:px-6">
+    <div class="max-w-5xl mx-auto space-y-8">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <svg class="w-9 h-7 text-amberGlow" viewBox="0 0 80 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M4 22C14 8 26 8 36 22C46 36 58 36 76 16" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+            <path d="M10 30C22 18 34 18 44 28C54 38 64 32 76 24" stroke="#4d6b7a" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <div>
+            <p class="font-serif text-lg tracking-widest text-cream font-semibold">rssh movie</p>
+            <p class="text-xs text-cream/55">高雄校園電影團｜從校園走到電影院</p>
+          </div>
+        </div>
+        <p class="text-xs text-cream/45 tracking-widest">
+          © 2026 rssh movie. Kaohsiung Campus Cinema.
+        </p>
+      </div>
+
+      <!-- 資訊透明備註 -->
+      <div class="rounded-xl p-5 sm:p-6 bg-cinema/80 border border-cream/10 text-xs sm:text-sm text-cream/65 space-y-2 leading-relaxed">
+        <p class="text-amberGlow font-medium tracking-wider mb-2">頁面資訊透明備註</p>
+        <p>1. 尚未提供實際開團日期、集合時間、費用與每團名額；目前頁面以「週末不定期出團／依當團公告」呈現。</p>
+        <p>2. 尚未提供 LINE、表單或其他正式報名通道；目前按鈕會複製詢問報名的文字，並未直接送出訂位。</p>
+        <p>3. 沒有收到獨立品牌 logo 檔，現用的是頁面內繪製的 rssh movie 波浪 SVG 標誌。</p>
+        <p>4. 下一次提供正式報名連結、團務聯絡方式、實際團期及獨立 logo 檔後，即可更新頁面。</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- 複製成功提示 Toast -->
+  <div
+    id="toast"
+    role="status"
+    aria-live="polite"
+    class="toast-hidden fixed bottom-6 left-1/2 z-50 max-w-md w-[90vw] px-5 py-3.5 rounded-xl bg-darkroom border border-amberGlow/60 shadow-2xl text-center text-xs sm:text-sm text-cream"
+  >
+    目前尚未提供 LINE、表單或正式報名通道，已為您複製詢問報名的文字。
+  </div>
+
+  <!-- WebGL 與互動腳本 -->
+  <script>
+    // ==========================================
+    // 1. 第一屏 WebGL 動態膠捲光影 + 游標刻刀扭曲效果
+    // ==========================================
+    function initWebGLHero() {
+      const canvas = document.getElementById("webgl-hero");
+      if (!canvas || typeof THREE === "undefined") return;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: true });
+
+      const setSize = () => {
+        const w = canvas.parentElement.clientWidth || window.innerWidth;
+        const h = canvas.parentElement.clientHeight || window.innerHeight;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(w, h, false);
+        uniforms.u_resolution.value.set(w, h);
+      };
+
+      const uniforms = {
+        u_time: { value: 0 },
+        u_resolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+        u_mouse: { value: new THREE.Vector2(0.5, 0.5) },
+        u_targetMouse: { value: new THREE.Vector2(0.5, 0.5) },
+        u_hover: { value: 0.0 }
+      };
+
+      const vertexShader = `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position, 1.0);
+        }
+      `;
+
+      // 自訂 Fragment Shader：流動膠捲光影 + 高雄傍晚青灰/暖琥珀 + 游標刻刀漣漪位移
+      const fragmentShader = `
+        uniform float u_time;
+        uniform vec2 u_resolution;
+        uniform vec2 u_mouse;
+        uniform float u_hover;
+        varying vec2 vUv;
+
+        float hash(vec2 p) {
+          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+        }
+
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        void main() {
+          vec2 uv = vUv;
+          vec2 aspect = vec2(u_resolution.x / max(u_resolution.y, 1.0), 1.0);
+
+          // 計算游標刻刀距離與柔和扭曲位移
+          vec2 mouseDiff = (uv - u_mouse) * aspect;
+          float dist = length(mouseDiff);
+          float ripple = sin(dist * 26.0 - u_time * 4.5) * exp(-dist * 5.2);
+          float carve = exp(-dist * 8.0) * u_hover;
+
+          vec2 distortedUv = uv + normalize(mouseDiff + 0.0001) * (ripple * 0.018 * u_hover);
+
+          // 流動的放映機光束與海風層次
+          float t = u_time * 0.14;
+          float n1 = noise(distortedUv * 3.0 + vec2(t, -t * 0.5));
+          float n2 = noise(distortedUv * 6.0 - vec2(t * 0.8, t * 0.4));
+          float beam = n1 * 0.65 + n2 * 0.35;
+
+          // 色彩配置：深炭灰背景 + 暖琥珀光束 + 海港青灰
+          vec3 baseCol = vec3(0.059, 0.063, 0.078);      // #0f1014
+          vec3 amberCol = vec3(0.886, 0.659, 0.337);     // #e2a856
+          vec3 harborCol = vec3(0.302, 0.420, 0.478);    // #4d6b7a
+
+          // 斜向放映機光帶
+          float projectorLight = smoothstep(0.15, 0.95, 1.0 - abs(distortedUv.y - 0.55 + (distortedUv.x - 0.5) * 0.35));
+          vec3 col = mix(baseCol, harborCol * 0.55, beam * 0.55);
+          col += amberCol * (projectorLight * beam * 0.36);
+
+          // 游標刻刀滑過處的微亮暖琥珀刻痕
+          col += amberCol * carve * 0.22;
+
+          // 膠捲暗角與細緻雜訊顆粒
+          float vignette = smoothstep(1.15, 0.25, length((uv - 0.5) * vec2(1.2, 1.0)));
+          col *= mix(0.45, 1.08, vignette);
+
+          float grain = (hash(uv * u_resolution + u_time * 60.0) - 0.5) * 0.045;
+          col += grain;
+
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `;
+
+      const geometry = new THREE.PlaneGeometry(2, 2);
+      const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader });
+      const mesh = new THREE.Mesh(geometry, material);
+      scene.add(mesh);
+
+      setSize();
+      window.addEventListener("resize", setSize);
+
+      const heroEl = document.getElementById("hero");
+      const updateMouse = (clientX, clientY) => {
+        const rect = heroEl.getBoundingClientRect();
+        const x = (clientX - rect.left) / Math.max(rect.width, 1);
+        const y = 1.0 - (clientY - rect.top) / Math.max(rect.height, 1);
+        uniforms.u_targetMouse.value.set(x, y);
+        uniforms.u_hover.value = 1.0;
+      };
+
+      heroEl.addEventListener("mousemove", (e) => updateMouse(e.clientX, e.clientY));
+      heroEl.addEventListener("mouseleave", () => {
+        uniforms.u_hover.value = 0.0;
+      });
+      heroEl.addEventListener("touchmove", (e) => {
+        if (e.touches && e.touches[0]) {
+          updateMouse(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        uniforms.u_time.value = clock.getElapsedTime();
+        // 平滑追蹤游標位置
+        uniforms.u_mouse.value.lerp(uniforms.u_targetMouse.value, 0.08);
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // ==========================================
+    // 2. GSAP 一鏡到底進場視差動畫
+    // ==========================================
+    function initScrollReveal() {
+      if (typeof gsap === "undefined" || typeof ScrollTrigger === "undefined") return;
+      gsap.registerPlugin(ScrollTrigger);
+
+      gsap.utils.toArray(".scene-reveal").forEach((el) => {
+        gsap.fromTo(
+          el,
+          { opacity: 0, y: 36 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.9,
+            ease: "power2.out",
+            scrollTrigger: {
+              trigger: el,
+              start: "top 84%",
+              once: true
+            }
+          }
+        );
+      });
+    }
+
+    // ==========================================
+    // 3. 訂位參加按鈕：複製詢問報名文字（不直接送出訂位）
+    // ==========================================
+    function initCopyBookingButton() {
+      const btn = document.getElementById("copyBookingBtn");
+      const toast = document.getElementById("toast");
+      const inlineFeedback = document.getElementById("inlineCopyFeedback");
+      const inquiryText =
+        "你好，我想詢問 rssh movie 高雄校園電影團的近期開團日期、集合時間、費用與名額，謝謝！";
+
+      let toastTimer = null;
+
+      function showNotice() {
+        inlineFeedback.classList.remove("opacity-0");
+        inlineFeedback.classList.add("opacity-100");
+        toast.classList.remove("toast-hidden");
+        toast.classList.add("toast-show");
+
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toast.classList.remove("toast-show");
+          toast.classList.add("toast-hidden");
+        }, 4200);
+      }
+
+      btn.addEventListener("click", () => {
+        // 使用 textarea + execCommand('copy') 確保在各種瀏覽器與 iframe 環境皆可穩定複製
+        const temp = document.createElement("textarea");
+        temp.value = inquiryText;
+        temp.style.position = "fixed";
+        temp.style.opacity = "0";
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand("copy");
+        } catch (err) {
+          // 忽略舊版不支援錯誤
+        }
+        document.body.removeChild(temp);
+
+        showNotice();
+      });
+    }
+
+    window.addEventListener("load", () => {
+      initWebGLHero();
+      initScrollReveal();
+      initCopyBookingButton();
+    });
+  </script>
+</body>
+</html>
